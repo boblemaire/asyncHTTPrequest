@@ -106,7 +106,14 @@ class asyncHTTPrequest {
   public:
     asyncHTTPrequest();
     ~asyncHTTPrequest();
-
+    
+    enum readyStates {
+        readyStateUnsent = 0,           // Client created, open not yet called
+        readyStateOpened = 1,           // open() has been called, connected
+        readyStateHdrsRecvd = 2,        // send() called, response headers available
+        readyStateLoading = 3,          // receiving, partial data available
+        readyStateDone = 4              // Request complete, all data available.
+    };
      
     //External functions in typical order of use:
     //__________________________________________________________________________________________________________*/
@@ -157,25 +164,21 @@ class asyncHTTPrequest {
   
     enum    {HTTPmethodGET,	HTTPmethodPOST} _HTTPmethod;
 			
-    enum    readyStates {
-                readyStateUnsent = 0,           // Client created, open not yet called
-                readyStateOpened =  1,          // open() has been called, connected
-                readyStateHdrsRecvd = 2,        // send() called, response headers available
-                readyStateLoading = 3,          // receiving, partial data available
-                readyStateDone = 4} _readyState; // Request complete, all data available.
+    volatile readyStates _readyState;
 
-    int16_t         _HTTPcode;                  // HTTP response code or (negative) exception code
+    volatile int16_t _HTTPcode;                  // HTTP response code or (negative) exception code
     bool            _chunked;                   // Processing chunked response
     bool            _debug;                     // Debug state
     uint32_t        _timeout;                   // Default or user overide RxTimeout in seconds
-    uint32_t        _lastActivity;              // Time of last activity 
+    volatile uint32_t _lastActivity;              // Time of last activity 
     uint32_t        _requestStartTime;          // Time last open() issued
     uint32_t        _requestEndTime;            // Time of last disconnect
     URL*            _URL;                       // -> URL data structure
     char*           _connectedHost;             // Host when connected
     int             _connectedPort;             // Port when connected
     AsyncClient*    _client;                    // ESPAsyncTCP AsyncClient instance
-    size_t          _contentLength;             // content-length header value or sum of chunk headers  
+    size_t          _contentLength;
+    bool	_hasContentLength;             // content-length header value or sum of chunk headers  
     size_t          _contentRead;               // number of bytes retrieved by user since last open()
     readyStateChangeCB  _readyStateChangeCB;    // optional callback for readyState change
     void*           _readyStateChangeCBarg;     // associated user argument

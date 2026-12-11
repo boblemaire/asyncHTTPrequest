@@ -33,17 +33,27 @@ asyncHTTPrequest::asyncHTTPrequest()
 
 //**************************************************************************************************************
 asyncHTTPrequest::~asyncHTTPrequest(){
-    if(_client) _client->close(true);
+    if(_client) {
+        _client->onData(nullptr, nullptr);
+        _client->onDisconnect(nullptr, nullptr);
+        _client->onPoll(nullptr, nullptr);
+        _client->onError(nullptr, nullptr);
+        _client->onConnect(nullptr, nullptr);
+        _client->close(true);
+    }
+    _seize;
     delete _URL;
     delete _headers;
     delete _request;
     delete _response;
     delete _chunks;
     delete[] _connectedHost;
+    _release;
 #ifdef ESP32
     vSemaphoreDelete(threadLock);
 #endif
 }
+
 
 //**************************************************************************************************************
 void    asyncHTTPrequest::setDebug(bool debug){
@@ -62,7 +72,8 @@ bool    asyncHTTPrequest::debug(){
 //**************************************************************************************************************
 bool	asyncHTTPrequest::open(const char* method, const char* URL){
     DEBUG_HTTP("open(%s, %.32s)\r\n", method, URL);
-    if(_readyState != readyStateUnsent && _readyState != readyStateDone) {return false;}
+    _seize;
+    if(_readyState != readyStateUnsent && _readyState != readyStateDone) { _release; return false; }
     _requestStartTime = millis();
     delete _URL;
     delete _headers;
@@ -82,18 +93,23 @@ bool	asyncHTTPrequest::open(const char* method, const char* URL){
         _HTTPmethod = HTTPmethodGET;
     } else if (strcmp(method, "POST") == 0) {
         _HTTPmethod = HTTPmethodPOST;
-    } else
+    } else {
+        _release;
         return false;
+    }
 
     if (!_parseURL(URL)) {
-        return false;}
+        _release;
+        return false;
+    }
     if( _client && _client->connected() && 
-      (strcmp(_URL->host, _connectedHost) != 0 || _URL->port != _connectedPort)){return false;}
+      (strcmp(_URL->host, _connectedHost) != 0 || _URL->port != _connectedPort)){ _release; return false; }
     char* hostName = new char[strlen(_URL->host)+10];
     sprintf(hostName,"%s:%d", _URL->host, _URL->port);  
     _addHeader("host",hostName);
     delete[] hostName;
     _lastActivity = millis();
+    _release;
 	return _connect();
 }
 //**************************************************************************************************************
@@ -112,7 +128,7 @@ void	asyncHTTPrequest::setTimeout(int seconds){
 bool	asyncHTTPrequest::send(){
     DEBUG_HTTP("send()\r\n");
     _seize;
-    if( ! _buildRequest()) return false;
+    if( ! _buildRequest()) { _release; return false; }
     _send();
     _release;
     return true;
@@ -179,13 +195,16 @@ bool	asyncHTTPrequest::send(xbuf* body, size_t len){
 }
 
 //**************************************************************************************************************
-void    asyncHTTPrequest::abort(){
-    DEBUG_HTTP("abort()\r\n");
+void     asyncHTTPrequest::abort(){
+    DEBUG_HTTP(" abort()\r\n");
     _seize;
-    if(! _client) return;
-    _client->abort();
+    AsyncClient* client = _client;
     _release;
+    if(client) {
+        client->abort();
+    }
 }
+
 //**************************************************************************************************************
 int		asyncHTTPrequest::readyState(){
     return _readyState;
@@ -222,11 +241,12 @@ String	asyncHTTPrequest::responseText(){
 
 //**************************************************************************************************************
 size_t  asyncHTTPrequest::responseRead(uint8_t* buf, size_t len){
+	_seize;
     if( ! _response || _readyState < readyStateLoading || ! available()){
         DEBUG_HTTP("responseRead() no data\r\n");
+		_release;
         return 0;
-    } 
-    _seize;
+    }
     size_t avail = available() > len ? len : available();
     _response->read(buf, avail);
     DEBUG_HTTP("responseRead() %.16s... (%d)\r\n", (char*)buf , avail);
@@ -236,12 +256,18 @@ size_t  asyncHTTPrequest::responseRead(uint8_t* buf, size_t len){
 }
 
 //**************************************************************************************************************
-size_t	asyncHTTPrequest::available(){
-    if(_readyState < readyStateLoading) return 0;
-    if(_chunked && (_contentLength - _contentRead) < _response->available()){
-        return _contentLength - _contentRead;
+size_t asyncHTTPrequest::available(){
+    _seize;
+    if(_readyState < readyStateLoading || !_response) {
+        _release;
+        return 0;
     }
-    return _response->available();
+    size_t avail = _response->available();
+    if(_chunked && (_contentLength - _contentRead) < avail){
+        avail = _contentLength - _contentRead;
+    }
+    _release;
+    return avail;
 }
 
 //**************************************************************************************************************
@@ -435,7 +461,7 @@ size_t  asyncHTTPrequest::_send(){
         supply -= _request->read(temp, chunk);
         sent += _client->add((char*)temp, chunk);
     }
-    delete temp;
+    delete[] temp;
     if(_request->available() == 0){
         delete _request;
         _request = nullptr;
@@ -480,8 +506,7 @@ void  asyncHTTPrequest::_processChunks(){
                 DEBUG_HTTP("*all chunks received - no disconnect\r\n"); 
             }
             _requestEndTime = millis();
-            _lastActivity = 0;
-            _timeout = 0;
+            _lastActivity = 0; // preserved user timeout
             _setReadyState(readyStateDone);
             return;
         }
@@ -505,6 +530,7 @@ void  asyncHTTPrequest::_onConnect(AsyncClient* client){
     _setReadyState(readyStateOpened);
     _response = new xbuf;
     _contentLength = 0;
+    _hasContentLength = false;
     _contentRead = 0;
     _chunked = false;
     _client->onAck([](void* obj, AsyncClient* client, size_t len, uint32_t time){((asyncHTTPrequest*)(obj))->_send();}, this);
@@ -578,7 +604,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
                 // if still not complete, just return.
 
     if(_readyState == readyStateOpened){
-        if( ! _collectHeaders()) return;
+        if( ! _collectHeaders()) { _release; return; }
     }
 
                 // If there's data in the buffer and not Done,
@@ -590,7 +616,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
 
                 // If not chunked and all data read, close it up.
 
-    if( ! _chunked && (_response->available() + _contentRead) >= _contentLength){
+    if( ! _chunked && _hasContentLength && (_response->available() + _contentRead) >= _contentLength){
         char* connectionHdr = respHeaderValue("connection");
         if(connectionHdr && (strcasecmp_P(connectionHdr,PSTR("disconnect")) == 0)){
             DEBUG_HTTP("*all data received - closing TCP\r\n");
@@ -600,8 +626,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
             DEBUG_HTTP("*all data received - no disconnect\r\n");
         }
         _requestEndTime = millis();
-        _lastActivity = 0;
-        _timeout = 0;
+        _lastActivity = 0; // preserved user timeout
         _setReadyState(readyStateDone);        
     }
 
@@ -660,6 +685,7 @@ bool  asyncHTTPrequest::_collectHeaders(){
 
     header *hdr = _getHeader("Content-Length");
     if(hdr){
+        _hasContentLength = true;
         _contentLength = strtol(hdr->value,nullptr,10);
     }
 
@@ -670,6 +696,7 @@ bool  asyncHTTPrequest::_collectHeaders(){
         DEBUG_HTTP("*transfer-encoding: chunked\r\n");
         _chunked = true;
         _contentLength = 0;
+        _hasContentLength = false;
         _chunks = new xbuf;
         _chunks->write(_response, _response->available());
         _processChunks();
@@ -742,14 +769,19 @@ void	asyncHTTPrequest::setReqHeader(const __FlashStringHelper *name, int32_t val
 }
 
 //**************************************************************************************************************
-int		asyncHTTPrequest::respHeaderCount(){
-    if(_readyState < readyStateHdrsRecvd) return 0;                                            
+int asyncHTTPrequest::respHeaderCount(){
+    _seize;
+    if(_readyState < readyStateHdrsRecvd) {
+        _release;
+        return 0;
+    }
     int count = 0;
     header* hdr = _headers;
     while(hdr){
         count++;
         hdr = hdr->next;
     }
+    _release;
     return count;
 }
 
