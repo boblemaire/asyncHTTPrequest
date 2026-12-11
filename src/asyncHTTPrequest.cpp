@@ -253,12 +253,18 @@ size_t  asyncHTTPrequest::responseRead(uint8_t* buf, size_t len){
 }
 
 //**************************************************************************************************************
-size_t	asyncHTTPrequest::available(){
-    if(_readyState < readyStateLoading) return 0;
-    if(_chunked && (_contentLength - _contentRead) < _response->available()){
-        return _contentLength - _contentRead;
+size_t asyncHTTPrequest::available(){
+    _seize;
+    if(_readyState < readyStateLoading || !_response) {
+        _release;
+        return 0;
     }
-    return _response->available();
+    size_t avail = _response->available();
+    if(_chunked && (_contentLength - _contentRead) < avail){
+        avail = _contentLength - _contentRead;
+    }
+    _release;
+    return avail;
 }
 
 //**************************************************************************************************************
