@@ -766,14 +766,19 @@ void	asyncHTTPrequest::setReqHeader(const __FlashStringHelper *name, int32_t val
 }
 
 //**************************************************************************************************************
-int		asyncHTTPrequest::respHeaderCount(){
-    if(_readyState < readyStateHdrsRecvd) return 0;                                            
+int asyncHTTPrequest::respHeaderCount(){
+    _seize;
+    if(_readyState < readyStateHdrsRecvd) {
+        _release;
+        return 0;
+    }
     int count = 0;
     header* hdr = _headers;
     while(hdr){
         count++;
         hdr = hdr->next;
     }
+    _release;
     return count;
 }
 
