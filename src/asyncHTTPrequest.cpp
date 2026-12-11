@@ -112,7 +112,7 @@ void	asyncHTTPrequest::setTimeout(int seconds){
 bool	asyncHTTPrequest::send(){
     DEBUG_HTTP("send()\r\n");
     _seize;
-    if( ! _buildRequest()) return false;
+    if( ! _buildRequest()) { _release; return false; }
     _send();
     _release;
     return true;
@@ -182,7 +182,7 @@ bool	asyncHTTPrequest::send(xbuf* body, size_t len){
 void    asyncHTTPrequest::abort(){
     DEBUG_HTTP("abort()\r\n");
     _seize;
-    if(! _client) return;
+    if(! _client) {_release; return;}
     _client->abort();
     _release;
 }
