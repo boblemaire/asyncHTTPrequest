@@ -447,7 +447,7 @@ bool   asyncHTTPrequest::_buildRequest(){
 size_t  asyncHTTPrequest::_send(){
     if( ! _request) return 0;
     DEBUG_HTTP("_send() %d\r\n", _request->available());
-    if( ! _client->connected() || ! _client->canSend()){
+    if( ! _client || ! _client-> connected() || ! _client-> canSend()){
         DEBUG_HTTP("*can't send\r\n");
         return 0;
     }
