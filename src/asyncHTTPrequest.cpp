@@ -72,7 +72,8 @@ bool    asyncHTTPrequest::debug(){
 //**************************************************************************************************************
 bool	asyncHTTPrequest::open(const char* method, const char* URL){
     DEBUG_HTTP("open(%s, %.32s)\r\n", method, URL);
-    if(_readyState != readyStateUnsent && _readyState != readyStateDone) {return false;}
+    _seize;
+    if(_readyState != readyStateUnsent && _readyState != readyStateDone) { _release; return false; }
     _requestStartTime = millis();
     delete _URL;
     delete _headers;
@@ -92,18 +93,23 @@ bool	asyncHTTPrequest::open(const char* method, const char* URL){
         _HTTPmethod = HTTPmethodGET;
     } else if (strcmp(method, "POST") == 0) {
         _HTTPmethod = HTTPmethodPOST;
-    } else
+    } else {
+        _release;
         return false;
+    }
 
     if (!_parseURL(URL)) {
-        return false;}
+        _release;
+        return false;
+    }
     if( _client && _client->connected() && 
-      (strcmp(_URL->host, _connectedHost) != 0 || _URL->port != _connectedPort)){return false;}
+      (strcmp(_URL->host, _connectedHost) != 0 || _URL->port != _connectedPort)){ _release; return false; }
     char* hostName = new char[strlen(_URL->host)+10];
     sprintf(hostName,"%s:%d", _URL->host, _URL->port);  
     _addHeader("host",hostName);
     delete[] hostName;
     _lastActivity = millis();
+    _release;
 	return _connect();
 }
 //**************************************************************************************************************
