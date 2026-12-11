@@ -32,7 +32,6 @@ asyncHTTPrequest::asyncHTTPrequest()
 }
 
 //**************************************************************************************************************
-// In ~asyncHTTPrequest():
 asyncHTTPrequest::~asyncHTTPrequest(){
     if(_client) {
         _client->onData(nullptr, nullptr);
