@@ -505,9 +505,6 @@ void  asyncHTTPrequest::_onConnect(AsyncClient* client){
     _response = new xbuf;
     _contentLength = 0;
     _hasContentLength = false;
-    _hasContentLength = false;
-    _hasContentLength = false;
-    _hasContentLength = false;
     _contentRead = 0;
     _chunked = false;
     _client->onAck([](void* obj, AsyncClient* client, size_t len, uint32_t time){((asyncHTTPrequest*)(obj))->_send();}, this);
@@ -663,9 +660,6 @@ bool  asyncHTTPrequest::_collectHeaders(){
     header *hdr = _getHeader("Content-Length");
     if(hdr){
         _hasContentLength = true;
-        _hasContentLength = true;
-        _hasContentLength = true;
-        _hasContentLength = true;
         _contentLength = strtol(hdr->value,nullptr,10);
     }
 
@@ -676,10 +670,7 @@ bool  asyncHTTPrequest::_collectHeaders(){
         DEBUG_HTTP("*transfer-encoding: chunked\r\n");
         _chunked = true;
         _contentLength = 0;
-    _hasContentLength = false;
-    _hasContentLength = false;
-    _hasContentLength = false;
-    _hasContentLength = false;
+        _hasContentLength = false;
         _chunks = new xbuf;
         _chunks->write(_response, _response->available());
         _processChunks();
