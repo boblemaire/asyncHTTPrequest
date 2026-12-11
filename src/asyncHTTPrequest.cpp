@@ -195,13 +195,16 @@ bool	asyncHTTPrequest::send(xbuf* body, size_t len){
 }
 
 //**************************************************************************************************************
-void    asyncHTTPrequest::abort(){
-    DEBUG_HTTP("abort()\r\n");
+void     asyncHTTPrequest::abort(){
+    DEBUG_HTTP(" abort()\r\n");
     _seize;
-    if(! _client) {_release; return;}
-    _client->abort();
+    AsyncClient* client = _client;
     _release;
+    if(client) {
+        client->abort();
+    }
 }
+
 //**************************************************************************************************************
 int		asyncHTTPrequest::readyState(){
     return _readyState;
