@@ -435,7 +435,7 @@ size_t  asyncHTTPrequest::_send(){
         supply -= _request->read(temp, chunk);
         sent += _client->add((char*)temp, chunk);
     }
-    delete temp;
+    delete[] temp;
     if(_request->available() == 0){
         delete _request;
         _request = nullptr;
@@ -480,8 +480,7 @@ void  asyncHTTPrequest::_processChunks(){
                 DEBUG_HTTP("*all chunks received - no disconnect\r\n"); 
             }
             _requestEndTime = millis();
-            _lastActivity = 0;
-            _timeout = 0;
+            _lastActivity = 0; // preserved user timeout
             _setReadyState(readyStateDone);
             return;
         }
@@ -505,6 +504,10 @@ void  asyncHTTPrequest::_onConnect(AsyncClient* client){
     _setReadyState(readyStateOpened);
     _response = new xbuf;
     _contentLength = 0;
+    _hasContentLength = false;
+    _hasContentLength = false;
+    _hasContentLength = false;
+    _hasContentLength = false;
     _contentRead = 0;
     _chunked = false;
     _client->onAck([](void* obj, AsyncClient* client, size_t len, uint32_t time){((asyncHTTPrequest*)(obj))->_send();}, this);
@@ -578,7 +581,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
                 // if still not complete, just return.
 
     if(_readyState == readyStateOpened){
-        if( ! _collectHeaders()) return;
+        if( ! _collectHeaders()) { _release; return; }
     }
 
                 // If there's data in the buffer and not Done,
@@ -590,7 +593,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
 
                 // If not chunked and all data read, close it up.
 
-    if( ! _chunked && (_response->available() + _contentRead) >= _contentLength){
+    if( ! _chunked && _hasContentLength && (_response->available() + _contentRead) >= _contentLength){
         char* connectionHdr = respHeaderValue("connection");
         if(connectionHdr && (strcasecmp_P(connectionHdr,PSTR("disconnect")) == 0)){
             DEBUG_HTTP("*all data received - closing TCP\r\n");
@@ -600,8 +603,7 @@ void  asyncHTTPrequest::_onData(void* Vbuf, size_t len){
             DEBUG_HTTP("*all data received - no disconnect\r\n");
         }
         _requestEndTime = millis();
-        _lastActivity = 0;
-        _timeout = 0;
+        _lastActivity = 0; // preserved user timeout
         _setReadyState(readyStateDone);        
     }
 
@@ -660,6 +662,10 @@ bool  asyncHTTPrequest::_collectHeaders(){
 
     header *hdr = _getHeader("Content-Length");
     if(hdr){
+        _hasContentLength = true;
+        _hasContentLength = true;
+        _hasContentLength = true;
+        _hasContentLength = true;
         _contentLength = strtol(hdr->value,nullptr,10);
     }
 
@@ -670,6 +676,10 @@ bool  asyncHTTPrequest::_collectHeaders(){
         DEBUG_HTTP("*transfer-encoding: chunked\r\n");
         _chunked = true;
         _contentLength = 0;
+    _hasContentLength = false;
+    _hasContentLength = false;
+    _hasContentLength = false;
+    _hasContentLength = false;
         _chunks = new xbuf;
         _chunks->write(_response, _response->available());
         _processChunks();
