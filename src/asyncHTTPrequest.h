@@ -106,7 +106,14 @@ class asyncHTTPrequest {
   public:
     asyncHTTPrequest();
     ~asyncHTTPrequest();
-
+    
+    enum readyStates {
+        readyStateUnsent = 0,           // Client created, open not yet called
+        readyStateOpened = 1,           // open() has been called, connected
+        readyStateHdrsRecvd = 2,        // send() called, response headers available
+        readyStateLoading = 3,          // receiving, partial data available
+        readyStateDone = 4              // Request complete, all data available.
+    };
      
     //External functions in typical order of use:
     //__________________________________________________________________________________________________________*/
@@ -157,13 +164,6 @@ class asyncHTTPrequest {
   
     enum    {HTTPmethodGET,	HTTPmethodPOST} _HTTPmethod;
 			
-    enum readyStates {
-        readyStateUnsent = 0,           // Client created, open not yet called
-        readyStateOpened = 1,           // open() has been called, connected
-        readyStateHdrsRecvd = 2,        // send() called, response headers available
-        readyStateLoading = 3,          // receiving, partial data available
-        readyStateDone = 4              // Request complete, all data available.
-    };
     volatile readyStates _readyState;
 
     volatile int16_t _HTTPcode;                  // HTTP response code or (negative) exception code
