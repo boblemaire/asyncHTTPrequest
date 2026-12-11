@@ -238,11 +238,12 @@ String	asyncHTTPrequest::responseText(){
 
 //**************************************************************************************************************
 size_t  asyncHTTPrequest::responseRead(uint8_t* buf, size_t len){
+	_seize;
     if( ! _response || _readyState < readyStateLoading || ! available()){
         DEBUG_HTTP("responseRead() no data\r\n");
+		_release;
         return 0;
-    } 
-    _seize;
+    }
     size_t avail = available() > len ? len : available();
     _response->read(buf, avail);
     DEBUG_HTTP("responseRead() %.16s... (%d)\r\n", (char*)buf , avail);
