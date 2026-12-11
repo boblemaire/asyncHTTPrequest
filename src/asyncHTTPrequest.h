@@ -175,7 +175,8 @@ class asyncHTTPrequest {
     char*           _connectedHost;             // Host when connected
     int             _connectedPort;             // Port when connected
     AsyncClient*    _client;                    // ESPAsyncTCP AsyncClient instance
-    size_t          _contentLength;             // content-length header value or sum of chunk headers  
+    size_t          _contentLength;
+    bool	_hasContentLength;             // content-length header value or sum of chunk headers  
     size_t          _contentRead;               // number of bytes retrieved by user since last open()
     readyStateChangeCB  _readyStateChangeCB;    // optional callback for readyState change
     void*           _readyStateChangeCBarg;     // associated user argument
