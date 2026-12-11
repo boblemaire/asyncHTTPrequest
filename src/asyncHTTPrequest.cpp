@@ -32,18 +32,29 @@ asyncHTTPrequest::asyncHTTPrequest()
 }
 
 //**************************************************************************************************************
+// In ~asyncHTTPrequest():
 asyncHTTPrequest::~asyncHTTPrequest(){
-    if(_client) _client->close(true);
+    if(_client) {
+        _client->onData(nullptr, nullptr);
+        _client->onDisconnect(nullptr, nullptr);
+        _client->onPoll(nullptr, nullptr);
+        _client->onError(nullptr, nullptr);
+        _client->onConnect(nullptr, nullptr);
+        _client->close(true);
+    }
+    _seize;
     delete _URL;
     delete _headers;
     delete _request;
     delete _response;
     delete _chunks;
     delete[] _connectedHost;
+    _release;
 #ifdef ESP32
     vSemaphoreDelete(threadLock);
 #endif
 }
+
 
 //**************************************************************************************************************
 void    asyncHTTPrequest::setDebug(bool debug){
