@@ -72,7 +72,12 @@ bool    asyncHTTPrequest::debug(){
 //**************************************************************************************************************
 bool	asyncHTTPrequest::open(const char* method, const char* URL){
     DEBUG_HTTP("open(%s, %.32s)\r\n", method, URL);
-    _seize;
+	 _seize;
+	if (_readyState != readyStateUnsent && _readyState != readyStateDone) {
+      _release;
+      abort(); // tears down the old AsyncClient via _onDisconnect
+      _seize;
+    }   
     if(_readyState != readyStateUnsent && _readyState != readyStateDone) { _release; return false; }
     _requestStartTime = millis();
     delete _URL;
@@ -543,17 +548,20 @@ void  asyncHTTPrequest::_onConnect(AsyncClient* client){
 }
 
 //**************************************************************************************************************
-void  asyncHTTPrequest::_onPoll(AsyncClient* client){
+void asyncHTTPrequest::_onPoll(AsyncClient* client){
     _seize;
-    if(_timeout && (millis() - _lastActivity) > (_timeout * 1000)){
-        _client->close();
+    if(_timeout && _lastActivity && (millis() - _lastActivity) > (_timeout * 1000)){
         _HTTPcode = HTTPCODE_TIMEOUT;
-        DEBUG_HTTP("_onPoll timeout\r\n");
+        _lastActivity = 0; // prevent re-triggering on every poll
+        DEBUG_HTTP(" _onPoll timeout -> aborting\r\n");
+        _release;
+        client->abort(); // sends RST and synchronously invokes _onDisconnect
+        return;
     }
     if(_onDataCB && available()){
         _onDataCB(_onDataCBarg, this, available());
-    } 
-    _release;     
+    }
+    _release;
 }
 
 //**************************************************************************************************************
